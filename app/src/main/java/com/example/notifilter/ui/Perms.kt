@@ -1,6 +1,7 @@
 package com.example.notifilter.ui
 
 import android.app.AlarmManager
+import android.app.AppOpsManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
@@ -53,6 +54,44 @@ object Perms {
      * 권한은 켜져 있는데 시스템이 리스너를 붙여주지 않을 때(설치/업데이트 직후, 제조사 강제 종료 등) 다시 연결한다.
      * 컴포넌트를 껐다 켜면 시스템이 리스너를 새로 바인딩한다.
      */
+    /** 샤오미(Xiaomi/Redmi/POCO) 계열: 자동 시작을 꺼 두면 시스템이 알림 감시 서비스 연결을 거부한다 */
+    val isXiaomi: Boolean
+        get() = Build.MANUFACTURER.lowercase() in setOf("xiaomi", "redmi", "poco") ||
+            Build.BRAND.lowercase() in setOf("xiaomi", "redmi", "poco")
+
+    /**
+     * 샤오미 자동 시작 허용 여부. MIUI/HyperOS 숨은 AppOps(10008)로 확인하며,
+     * 확인할 수 없으면 null.
+     */
+    fun xiaomiAutostartAllowed(ctx: Context): Boolean? {
+        if (!isXiaomi) return null
+        return runCatching {
+            val ops = ctx.getSystemService(AppOpsManager::class.java)
+            val m = AppOpsManager::class.java.getMethod(
+                "checkOpNoThrow", Int::class.javaPrimitiveType, Int::class.javaPrimitiveType, String::class.java
+            )
+            val mode = m.invoke(ops, 10008, ctx.applicationInfo.uid, ctx.packageName) as Int
+            mode == AppOpsManager.MODE_ALLOWED
+        }.getOrNull()
+    }
+
+    /** 샤오미 자동 시작 설정 화면. 열 수 없으면 앱 정보 화면 */
+    fun openAutostartSettings(ctx: Context) {
+        val candidates = listOf(
+            Intent().setComponent(
+                ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity")
+            ),
+            Intent("miui.intent.action.OP_AUTO_START").addCategory(Intent.CATEGORY_DEFAULT),
+        )
+        for (i in candidates) {
+            val ok = runCatching {
+                ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }.isSuccess
+            if (ok) return
+        }
+        openAppDetails(ctx)
+    }
+
     fun rebindListener(ctx: Context) {
         val cn = ComponentName(ctx, FilterListenerService::class.java)
         val pm = ctx.packageManager

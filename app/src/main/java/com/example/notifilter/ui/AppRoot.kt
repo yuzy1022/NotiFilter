@@ -96,6 +96,7 @@ fun AppRoot(requestedTab: Int, onTabConsumed: () -> Unit) {
     }
 
     val connected by ListenerState.connected.collectAsState()
+    val autostartOk = remember(permTick) { Perms.xiaomiAutostartAllowed(ctx) }
     // 권한은 켜져 있는데 연결이 안 되어 있으면 잠시 기다렸다가 자동으로 다시 연결한다
     LaunchedEffect(listenerOk, permTick) {
         if (listenerOk && !ListenerState.connected.value) {
@@ -144,6 +145,12 @@ fun AppRoot(requestedTab: Int, onTabConsumed: () -> Unit) {
                     text = "알림 감시 서비스가 연결되지 않았습니다. 재연결을 눌러도 계속 이 메시지가 보이면 '알림 접근'을 껐다가 다시 켜주세요.",
                     button = "재연결",
                     onClick = { Perms.rebindListener(ctx) },
+                )
+            } else if (autostartOk == false) {
+                PermissionBanner(
+                    text = "샤오미 폰은 '자동 시작'을 켜야 앱이 꺼져 있을 때도 알림을 차단할 수 있습니다.",
+                    button = "켜러 가기",
+                    onClick = { Perms.openAutostartSettings(ctx) },
                 )
             } else if (!notifOk && mode == DeliveryMode.BATCH) {
                 PermissionBanner(

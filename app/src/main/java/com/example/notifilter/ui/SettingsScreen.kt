@@ -112,6 +112,16 @@ fun SettingsScreen(
                         Perms.openExactAlarmSettings(ctx)
                     }
                 }
+                if (Perms.isXiaomi) {
+                    val autostart = remember(permTick) { Perms.xiaomiAutostartAllowed(ctx) }
+                    HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                    PermRow(
+                        "자동 시작 (샤오미)",
+                        "꺼져 있으면 앱이 백그라운드에서 종료됐을 때 시스템이 알림 감시를 다시 연결하지 않아 차단이 멈춥니다. (필수)" +
+                            if (autostart == null) " 상태를 확인할 수 없으니 직접 켜져 있는지 확인해 주세요." else "",
+                        autostart == true,
+                    ) { Perms.openAutostartSettings(ctx) }
+                }
                 HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                 PermRow("배터리 최적화 제외", "일부 기기에서 백그라운드 종료를 막아 차단이 끊기지 않게 합니다. (권장)", batteryOk) {
                     Perms.openBatterySettings(ctx)

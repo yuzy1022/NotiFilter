@@ -1,7 +1,11 @@
 package com.example.notifilter.ui
 
 import android.app.AlarmManager
+import android.content.ComponentName
 import android.content.Context
+import android.content.pm.PackageManager
+import android.service.notification.NotificationListenerService
+import com.example.notifilter.service.FilterListenerService
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -44,4 +48,18 @@ object Perms {
     fun openAppDetails(ctx: Context) = open(
         ctx, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${ctx.packageName}"))
     )
+
+    /**
+     * 권한은 켜져 있는데 시스템이 리스너를 붙여주지 않을 때(설치/업데이트 직후, 제조사 강제 종료 등) 다시 연결한다.
+     * 컴포넌트를 껐다 켜면 시스템이 리스너를 새로 바인딩한다.
+     */
+    fun rebindListener(ctx: Context) {
+        val cn = ComponentName(ctx, FilterListenerService::class.java)
+        val pm = ctx.packageManager
+        runCatching {
+            pm.setComponentEnabledSetting(cn, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
+            pm.setComponentEnabledSetting(cn, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP)
+        }
+        runCatching { NotificationListenerService.requestRebind(cn) }
+    }
 }

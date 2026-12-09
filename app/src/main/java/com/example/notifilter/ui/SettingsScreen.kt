@@ -37,10 +37,20 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.example.notifilter.data.DeliveryMode
 import com.example.notifilter.data.Prefs
+import com.example.notifilter.service.ListenerState
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(permTick: Int, listenerOk: Boolean, notifOk: Boolean, onAskNotifications: () -> Unit) {
+fun SettingsScreen(
+    permTick: Int,
+    listenerOk: Boolean,
+    connected: Boolean,
+    notifOk: Boolean,
+    onAskNotifications: () -> Unit,
+) {
     val ctx = LocalContext.current
     val mode by Prefs.modeFlow.collectAsState()
     val retention by Prefs.retentionFlow.collectAsState()
@@ -95,7 +105,7 @@ fun SettingsScreen(permTick: Int, listenerOk: Boolean, notifOk: Boolean, onAskNo
                     Perms.openListenerSettings(ctx)
                 }
                 HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                PermRow("알림 표시", "차단 해제 후 쌓인 알림을 다시 보내기 위해 필요합니다.", notifOk, onAskNotifications)
+                PermRow("알림 표시", "차단 해제 후 쌓인 알림을 다시 보내기 위해 필요합니다.", notifOk, onFix = onAskNotifications)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                     PermRow("알람 및 리마인더", "차단이 끝나는 정확한 시각에 알림을 전달합니다. 없으면 몇 분 늦을 수 있습니다.", exactOk) {
@@ -116,6 +126,34 @@ fun SettingsScreen(permTick: Int, listenerOk: Boolean, notifOk: Boolean, onAskNo
             modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
         )
         TextButton(onClick = { Perms.openAppDetails(ctx) }) { Text("앱 정보 열기") }
+
+        Spacer(Modifier.height(8.dp))
+        SectionTitle("진단")
+        val last by ListenerState.lastEvent.collectAsState()
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(vertical = 4.dp)) {
+                PermRow(
+                    "알림 감시 서비스",
+                    if (connected) "연결됨 — 들어오는 알림을 확인하고 있습니다."
+                    else "연결 안 됨 — 알림을 받지 못하고 있습니다. '재연결'을 누르거나 알림 접근을 껐다 켜주세요.",
+                    connected,
+                    fixLabel = "재연결",
+                ) { Perms.rebindListener(ctx) }
+                HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                    Text("마지막으로 받은 알림", style = MaterialTheme.typography.bodyLarge)
+                    val e = last
+                    Text(
+                        if (e == null) "앱을 연 뒤로 받은 알림이 없습니다."
+                        else "${e.label} (${e.pkg})\n" +
+                            SimpleDateFormat("M월 d일 a h:mm:ss", Locale.KOREAN).format(Date(e.time)) +
+                            " · ${e.result}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
 
         Spacer(Modifier.height(8.dp))
         SectionTitle("참고")
@@ -159,7 +197,7 @@ private fun ModeOption(selected: Boolean, title: String, desc: String, onClick: 
 }
 
 @Composable
-private fun PermRow(title: String, desc: String, ok: Boolean, onFix: () -> Unit) {
+private fun PermRow(title: String, desc: String, ok: Boolean, fixLabel: String = "설정", onFix: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(
             if (ok) Icons.Outlined.CheckCircle else Icons.Outlined.ErrorOutline, null,
@@ -170,6 +208,6 @@ private fun PermRow(title: String, desc: String, ok: Boolean, onFix: () -> Unit)
             Text(title, style = MaterialTheme.typography.bodyLarge)
             Text(desc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (!ok) TextButton(onClick = onFix) { Text("설정") }
+        if (!ok) TextButton(onClick = onFix) { Text(fixLabel) }
     }
 }

@@ -47,7 +47,9 @@ import com.example.notifilter.data.DeliveryMode
 import com.example.notifilter.data.Prefs
 import com.example.notifilter.data.Repo
 import com.example.notifilter.data.Rule
+import com.example.notifilter.service.ListenerState
 import com.example.notifilter.service.Releaser
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
@@ -93,6 +95,15 @@ fun AppRoot(requestedTab: Int, onTabConsumed: () -> Unit) {
         }
     }
 
+    val connected by ListenerState.connected.collectAsState()
+    // 권한은 켜져 있는데 연결이 안 되어 있으면 잠시 기다렸다가 자동으로 다시 연결한다
+    LaunchedEffect(listenerOk, permTick) {
+        if (listenerOk && !ListenerState.connected.value) {
+            delay(1500)
+            if (!ListenerState.connected.value) Perms.rebindListener(ctx)
+        }
+    }
+
     val rules by remember { Repo.rulesFlow() }.collectAsState(initial = emptyList())
     val history by remember { Repo.historyFlow() }.collectAsState(initial = emptyList())
     val mode by Prefs.modeFlow.collectAsState()
@@ -128,6 +139,12 @@ fun AppRoot(requestedTab: Int, onTabConsumed: () -> Unit) {
                     button = "권한 켜기",
                     onClick = { Perms.openListenerSettings(ctx) },
                 )
+            } else if (!connected) {
+                PermissionBanner(
+                    text = "알림 감시 서비스가 연결되지 않았습니다. 재연결을 눌러도 계속 이 메시지가 보이면 '알림 접근'을 껐다가 다시 켜주세요.",
+                    button = "재연결",
+                    onClick = { Perms.rebindListener(ctx) },
+                )
             } else if (!notifOk && mode == DeliveryMode.BATCH) {
                 PermissionBanner(
                     text = "차단 해제 후 알림을 다시 보내려면 알림 표시 권한이 필요합니다.",
@@ -150,6 +167,7 @@ fun AppRoot(requestedTab: Int, onTabConsumed: () -> Unit) {
                 Tab.SETTINGS -> SettingsScreen(
                     permTick = permTick,
                     listenerOk = listenerOk,
+                    connected = connected,
                     notifOk = notifOk,
                     onAskNotifications = askNotifications,
                 )
